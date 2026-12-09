@@ -6,7 +6,6 @@ import streamlit as st
 st.set_page_config(page_title="¿Dónde pongo la próxima preparatoria?", page_icon="🏫", layout="wide")
 st.title("¿Dónde pongo la próxima preparatoria?")
 
-UMBRAL_KM = 5
 ROJO = "#E0312B"
 AZUL = "#1F6FE5"
 
@@ -21,23 +20,29 @@ def cargar_datos():
 
 localidades, preparatorias = cargar_datos()
 
-# --- Localidades lejos de una prepa ---
-lejanas = localidades[localidades["km_prepa"] > UMBRAL_KM]
+# --- Control: a partir de cuántos km una prepa queda lejos ---
+radio_km = st.slider("Una prepa queda lejos a partir de (km)", min_value=1, max_value=20, value=5)
+
+# --- Localidades lejos de una prepa según el radio elegido ---
+lejanas = localidades[localidades["km_prepa"] > radio_km]
+jovenes_lejos = int(np.sum(lejanas["jovenes_15a17"]))
+
+# --- Resumen ---
+col1, col2, col3 = st.columns(3)
+col1.metric(f"Jóvenes de 15 a 17 años a más de {radio_km} km", f"{jovenes_lejos:,}")
+col2.metric(f"Localidades a más de {radio_km} km", f"{len(lejanas):,}")
+col3.metric("Preparatorias registradas", f"{len(preparatorias):,}")
 
 # --- Un solo DataFrame para el mapa, con una columna de color ---
 puntos_lejanas = lejanas[["lat", "lon"]].assign(color=ROJO, tamano=300)
 puntos_prepas = preparatorias[["lat", "lon"]].assign(color=AZUL, tamano=300)
 puntos = pd.concat([puntos_lejanas, puntos_prepas], ignore_index=True)
 
-# --- Resumen ---
-col1, col2, col3 = st.columns(3)
-col1.metric(f"Localidades a más de {UMBRAL_KM} km", f"{len(lejanas):,}")
-col2.metric("Jóvenes de 15 a 17 años en ellas", f"{int(np.sum(lejanas['jovenes_15a17'])):,}")
-col3.metric("Preparatorias registradas", f"{len(preparatorias):,}")
-
 # --- Mapa ---
 st.map(puntos, latitude="lat", longitude="lon", color="color", size="tamano")
 st.caption(
-    f"🔴 Localidades a más de {UMBRAL_KM} km de la preparatoria más cercana · "
+    f"🔴 Localidades a más de {radio_km} km de la preparatoria más cercana · "
     "🔵 Preparatorias. Distancias en línea recta."
 )
+
+
